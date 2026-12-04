@@ -16,8 +16,9 @@ test('a mismatched package with no bump lands in exactly one group', () => {
 });
 
 test('each bump type lands in exactly one group', () => {
-    const counts = ['patch', 'minor', 'major', 'nonSemver'].map(bump => groupsFor({moduleName: 'a', bump}));
-    assert.deepEqual(counts, [1, 1, 1, 1]);
+    const bumps = ['patch', 'minor', 'major', 'nonSemver', 'prerelease', 'premajor', 'preminor', 'prepatch', 'build'];
+    const counts = bumps.map(bump => groupsFor({moduleName: 'a', bump}));
+    assert.deepEqual(counts, bumps.map(() => 1));
 });
 
 test('a package without a registry version cannot be selected', () => {
