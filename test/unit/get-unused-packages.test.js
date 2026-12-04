@@ -52,3 +52,12 @@ test('reads .npmcheckrc from the checked directory, not process.cwd()', async ()
 
     assert.deepEqual(state.get('unusedDependencies'), ['unused-fixture']);
 });
+
+test('still scans a package.json that has no "name" field', async () => {
+    const {name, ...namelessPackageJson} = cwdPackageJson;
+    const state = createFakeState({cwd: fixtureCwd, cwdPackageJson: namelessPackageJson});
+
+    await checkUnused(state);
+
+    assert.deepEqual(state.get('unusedDependencies'), ['unused-fixture']);
+});
