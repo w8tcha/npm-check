@@ -1,0 +1,7 @@
+{
+    "name": "bad-extensionless-rc-project-fixture",
+    "version": "1.0.0",
+    "dependencies": {
+        "unused-fixture": "^1.0.0"
+    }
+}

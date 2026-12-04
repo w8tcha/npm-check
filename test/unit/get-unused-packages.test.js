@@ -1,4 +1,6 @@
 import path from 'node:path';
+import os from 'node:os';
+import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -79,4 +81,75 @@ test('carries on with defaults when .npmcheckrc.json cannot be parsed', async t 
 
     t.assert.deepStrictEqual(state.get('unusedDependencies'), []);
     t.assert.match(errorMock.mock.calls[0].arguments[0], /Error parsing rc file; skipping it/v);
+});
+
+test('reports an extensionless .npmcheckrc that cannot be parsed instead of silently skipping it', async t => {
+    const errorMock = t.mock.method(console, 'error', () => {});
+    const badRcCwd = path.join(dirname, '..', 'fixtures', 'bad-extensionless-rc-project');
+    const state = createFakeState({cwd: badRcCwd, cwdPackageJson: readPackageJson(path.join(badRcCwd, 'package.json'))});
+
+    await checkUnused(state);
+
+    t.assert.strictEqual(errorMock.mock.callCount(), 1);
+    t.assert.match(errorMock.mock.calls[0].arguments[0], /Error parsing rc file; skipping it; error: Cannot read config file: .*\.npmcheckrc/v);
+    t.assert.deepStrictEqual(state.get('unusedDependencies'), ['unused-fixture']);
+});
+
+// Builds a throwaway project under a parent folder whose own .npmcheckrc ignores
+// "parent-ignored", so a test can see whether the parent's rc file was picked up.
+function makeRcProject(t, files) {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'npm-check-rc-'));
+    t.after(() => fs.rmSync(root, {recursive: true, force: true}));
+    fs.writeFileSync(path.join(root, '.npmcheckrc'), '{"depcheck": {"ignoreMatches": ["parent-ignored"]}}');
+
+    const project = path.join(root, 'project');
+    fs.mkdirSync(project);
+    const packageJson = {name: 'p', dependencies: {'parent-ignored': '^1.0.0', 'unused-fixture': '^1.0.0'}};
+    fs.writeFileSync(path.join(project, 'package.json'), JSON.stringify(packageJson));
+    for (const [name, content] of Object.entries(files)) {
+        fs.writeFileSync(path.join(project, name), content);
+    }
+
+    return createFakeState({cwd: project, cwdPackageJson: readPackageJson(path.join(project, 'package.json'))});
+}
+
+test('a broken extensionless .npmcheckrc does not fall back to the rc file of a parent folder', async t => {
+    const errorMock = t.mock.method(console, 'error', () => {});
+    const state = makeRcProject(t, {'.npmcheckrc': 'depcheck: [unclosed'});
+
+    await checkUnused(state);
+
+    t.assert.strictEqual(errorMock.mock.callCount(), 1);
+    t.assert.deepStrictEqual(state.get('unusedDependencies').toSorted((a, b) => a.localeCompare(b)), ['parent-ignored', 'unused-fixture']);
+});
+
+test('a valid .npmcheckrc.json next to a broken extensionless one wins without an error', async t => {
+    const errorMock = t.mock.method(console, 'error', () => {});
+    const state = makeRcProject(t, {
+        '.npmcheckrc': '{"depcheck": ',
+        '.npmcheckrc.json': '{"depcheck": {"ignoreMatches": ["unused-fixture"]}}',
+    });
+
+    await checkUnused(state);
+
+    t.assert.strictEqual(errorMock.mock.callCount(), 0);
+    t.assert.deepStrictEqual(state.get('unusedDependencies'), ['parent-ignored']);
+});
+
+test('a valid YAML .npmcheckrc, as in the README, is still loaded', async t => {
+    const errorMock = t.mock.method(console, 'error', () => {});
+    const state = makeRcProject(t, {'.npmcheckrc': ['depcheck:', '  ignoreMatches: ["unused-fixture"]', ''].join('\n')});
+
+    await checkUnused(state);
+
+    t.assert.strictEqual(errorMock.mock.callCount(), 0);
+    t.assert.deepStrictEqual(state.get('unusedDependencies'), ['parent-ignored']);
+});
+
+test('without any rc file in the project, the rc file of a parent folder is used', async t => {
+    const state = makeRcProject(t, {});
+
+    await checkUnused(state);
+
+    t.assert.deepStrictEqual(state.get('unusedDependencies'), ['unused-fixture']);
 });
