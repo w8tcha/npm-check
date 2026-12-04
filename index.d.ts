@@ -1,21 +1,30 @@
-declare module NpmCheck { 
+declare namespace NpmCheck {
   interface INpmCheckOptions {
     global?: boolean;
     update?: boolean;
+    updateAll?: boolean;
     skipUnused?: boolean;
     devOnly?: boolean;
     ignoreDev?: boolean;
     cwd?: string;
     saveExact?: boolean;
-    currentState?: Object;
+    ignore?: string | string[];
+    specials?: string;
+    debug?: boolean;
+    emoji?: boolean;
+    spinner?: boolean;
+    installer?: string;
   }
 
-  type INpmCheckGetSetValues = "packages" | "debug" | "global" | "cwd" | "cwdPackageJson" | "emoji";
+  type INpmCheckGetSetValues = "packages" | "debug" | "global" | "cwd" | "cwdPackageJson" | "emoji"
+    | "update" | "updateAll" | "skipUnused" | "ignoreDev" | "devOnly" | "saveExact" | "specials"
+    | "spinner" | "installer" | "ignore" | "globalPackages" | "unusedDependencies" | "missingFromPackageJson";
 
-  type INpmVersionBumpType = "patch" | "minor" | "major" | "prerelease" | "build" | "nonSemver" | null;
+  type INpmVersionBumpType = "patch" | "minor" | "major" | "prerelease" | "premajor" | "preminor" | "prepatch" | "build" | "nonSemver" | null;
 
   interface INpmCheckCurrentState {
-    get: (key: INpmCheckGetSetValues) => INpmCheckPackage[];
+    get(key: "packages"): INpmCheckPackage[];
+    get(key: INpmCheckGetSetValues): any;
     set: (key: INpmCheckGetSetValues, val: any) => void;
   }
 
@@ -31,7 +40,7 @@ declare module NpmCheck {
     packageWanted: string;               // Requested version from the package.json. 
     packageJson: string;                 // Version or range requested in the parent package.json. 
     devDependency: boolean;              // Is this a devDependency? 
-    usedInScripts: undefined | string[], // Array of `scripts` in package.json that use this module. 
+    usedInScripts: undefined | string;   // Name of the first `scripts` entry in package.json that uses this module. 
     mismatch: boolean;                   // Does the version installed not match the range in package.json? 
     semverValid: string;                 // Is the installed version valid semver? 
     easyUpgrade: boolean;                // Will running just `npm install` upgrade the module? 
@@ -39,14 +48,11 @@ declare module NpmCheck {
     unused: boolean;                     // Is this module used in the code? 
   }
 
-  //The default function returns a promise
-  export default function(options: INpmCheckOptions): {
-    then(stateFn: (state: INpmCheckCurrentState) => void): void;
-  };
-  
+  // The default export resolves to the current state.
+  type INpmCheck = (options?: INpmCheckOptions) => Promise<INpmCheckCurrentState>;
 }
 
 declare module "@w8tcha/npm-check" {
-    const npmCheck: typeof NpmCheck.default;
+    const npmCheck: NpmCheck.INpmCheck;
     export default npmCheck;
 }
