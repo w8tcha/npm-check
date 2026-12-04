@@ -43,3 +43,12 @@ test('skips the scan during --update-all, same as --update', async () => {
 
     assert.equal(state.get('unusedDependencies'), 'untouched');
 });
+
+test('reads .npmcheckrc from the checked directory, not process.cwd()', async () => {
+    const rcCwd = path.join(dirname, '..', 'fixtures', 'rc-project');
+    const state = createFakeState({cwd: rcCwd, cwdPackageJson: readPackageJson(path.join(rcCwd, 'package.json'))});
+
+    await checkUnused(state);
+
+    assert.deepEqual(state.get('unusedDependencies'), ['unused-fixture']);
+});

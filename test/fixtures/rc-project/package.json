@@ -1,0 +1,8 @@
+{
+    "name": "rc-project",
+    "version": "1.0.0",
+    "dependencies": {
+        "ignored-fixture": "^1.0.0",
+        "unused-fixture": "^1.0.0"
+    }
+}
