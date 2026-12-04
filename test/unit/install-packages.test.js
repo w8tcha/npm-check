@@ -57,3 +57,9 @@ test('installs multiple packages in one command', () => {
 
     assert.deepEqual(args, ['install', 'a@1.0.0', 'b@2.0.0']);
 });
+
+test('pnpm uses "add", not "install"', () => {
+    const state = createFakeState({installer: 'pnpm'});
+
+    assert.deepEqual(withoutColorFlag(buildInstallArgs(['a@^1.0.0'], state)), ['add', 'a@^1.0.0']);
+});
