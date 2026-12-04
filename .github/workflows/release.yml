@@ -81,7 +81,7 @@ jobs:
             --generate-notes
 
       # Authenticates via OIDC using the job's id-token permission — no NPM_TOKEN secret needed.
-      # Requires the "@w8tcha/bootbox" package to have this repo + workflow registered as a
+      # Requires the "@w8tcha/npm-check" package to have this repo + workflow registered as a
       # Trusted Publisher in npm's package settings (see npmjs.com package Settings page).
       - name: Publish to npm
         if: steps.version.outputs.is_newer == 'true'
