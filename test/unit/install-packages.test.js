@@ -1,5 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import chalk from 'chalk';
 import {buildInstallArgs} from '../../lib/out/install-packages.js';
 import createFakeState from '../helpers/fake-state.js';
 
@@ -62,4 +63,12 @@ test('pnpm uses "add", not "install"', () => {
     const state = createFakeState({installer: 'pnpm'});
 
     assert.deepEqual(withoutColorFlag(buildInstallArgs(['a@^1.0.0'], state)), ['add', 'a@^1.0.0']);
+});
+
+test('adds --color=always only for known installers when the terminal supports color', () => {
+    const custom = buildInstallArgs(['a@1.0.0'], createFakeState({installer: 'my-installer'}));
+    const npm = buildInstallArgs(['a@1.0.0'], createFakeState({installer: 'npm'}));
+
+    assert.equal(custom.includes('--color=always'), false);
+    assert.equal(npm.includes('--color=always'), chalk.level > 0);
 });
