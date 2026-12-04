@@ -1,4 +1,6 @@
 import path from 'node:path';
+import os from 'node:os';
+import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -32,4 +34,16 @@ test('always returns dependencies/devDependencies objects, even when absent', ()
     const pkg = readPackageJson(path.join(fixturesDir, 'unused-project', 'package.json'));
 
     assert.deepEqual(pkg.devDependencies, {});
+});
+
+test('accepts a package.json that starts with a UTF-8 BOM', t => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'npm-check-bom-'));
+    t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
+    const file = path.join(dir, 'package.json');
+    fs.writeFileSync(file, String.fromCodePoint(0xFE_FF) + '{"name": "bom-fixture"}');
+
+    const pkg = readPackageJson(file);
+
+    t.assert.strictEqual(pkg.error, undefined);
+    t.assert.strictEqual(pkg.name, 'bom-fixture');
 });
