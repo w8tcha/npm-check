@@ -22,6 +22,7 @@
   "scripts": {
     "lint": "xo",
     "test:unit": "node --experimental-test-module-mocks --test \"test/unit/*.test.js\"",
+    "test:coverage": "node --experimental-test-module-mocks --experimental-test-coverage --test \"test/unit/*.test.js\"",
     "test": "npm run lint && npm run test:unit && (node bin/cli.js || exit 0)",
     "update-deps": "node ./bin/cli.js -u"
   },

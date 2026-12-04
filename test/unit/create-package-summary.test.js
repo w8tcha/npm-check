@@ -87,3 +87,43 @@ test('does not throw when the installed version is not valid semver', async () =
     assert.equal(summary.latest, '18.2.0');
     assert.equal(summary.semverValid, null);
 });
+
+test('skips private packages', async () => {
+    const state = createFakeState({cwd: fixtureCwd, cwdPackageJson: {dependencies: {'private-fixture': '^1.0.0'}, devDependencies: {}}});
+
+    assert.equal(await createPackageSummary('private-fixture', state), false);
+});
+
+test('skips dependencies that are not semver ranges, such as git urls', async () => {
+    const state = createFakeState({cwd: fixtureCwd, cwdPackageJson: {dependencies: {'git-fixture': 'github:owner/repo'}, devDependencies: {}}});
+
+    assert.equal(await createPackageSummary('git-fixture', state), false);
+});
+
+test('skips packages matching one of several ignore globs', async () => {
+    const state = createFakeState({cwd: fixtureCwd, cwdPackageJson, ignore: ['nothing-*', 'left-*']});
+
+    assert.equal(await createPackageSummary('left-pad-fixture', state), false);
+});
+
+test('reports where a package missing from package.json is used', async () => {
+    const state = createFakeState({
+        cwd: fixtureCwd,
+        cwdPackageJson,
+        missingFromPackageJson: {'left-pad-fixture': [path.join(fixtureCwd, 'index.js'), path.join(fixtureCwd, 'lib.js')]},
+    });
+
+    const summary = await createPackageSummary('left-pad-fixture', state);
+
+    assert.equal(summary.notInPackageJson, `Found in: ${path.sep}index.js, ${path.sep}lib.js`);
+});
+
+test('keeps going with a registry error when the lookup fails', async () => {
+    const state = createFakeState({cwd: fixtureCwd, cwdPackageJson: {dependencies: {'unknown-fixture': '^1.0.0'}, devDependencies: {}}});
+
+    const summary = await createPackageSummary('unknown-fixture', state);
+
+    assert.equal(summary.regError, 'Registry error no registry fixture for "unknown-fixture"');
+    assert.equal(summary.latest, undefined);
+    assert.equal(summary.bump, null);
+});
