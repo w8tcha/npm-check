@@ -222,6 +222,8 @@ for (const pkg of packages.filter(pkg => pkg.bump)) {
 
 `npmCheck(options)` returns a promise for the current state. It only reports and never installs anything. If `package.json` is missing or invalid, or the options conflict, the promise rejects.
 
+With the default options it writes nothing to the terminal. The only exceptions are warnings on stderr, for a config file that can't be parsed or a `NODE_PATH` with several folders. Set `spinner: true` to show progress, or `debug: true` for debug output.
+
 Registry settings and credentials (`.npmrc`) are read relative to `process.cwd()`, not `cwd`. The command line switches to the checked folder for you; when using the API for a project with a private registry, run it from that project's folder.
 
 TypeScript types are included (`index.d.ts`).

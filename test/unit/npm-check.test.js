@@ -1,7 +1,8 @@
 import path from 'node:path';
 import process from 'node:process';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {test, mock, afterEach} from 'node:test';
+import {execa} from 'execa';
 import captureConsole from '../helpers/capture-console.js';
 
 // End-to-end through the public API (lib/index.js -> state -> lib/in), with the
@@ -83,26 +84,43 @@ test('rejects an unknown option', async t => {
     await t.assert.rejects(npmCheck({cwd: outdatedProject, currentState: {}}), /unknown option "currentState"/v);
 });
 
+test('the API writes nothing to the terminal by default', async t => {
+    // Run in a child process so the test runner's own output isn't in the way.
+    // Both fixtures have no dependencies, so no registry call is made.
+    const emptyProject = path.join(fixtures, 'empty-project');
+    const script = `
+        const {default: npmCheck} = await import(${JSON.stringify(pathToFileURL(path.join(dirname, '..', '..', 'lib', 'index.js')).href)});
+        await npmCheck({cwd: ${JSON.stringify(emptyProject)}});
+        await npmCheck({global: true});
+    `;
+
+    const result = await execa(process.execPath, ['--input-type=module', '--eval', script], {
+        env: {NODE_PATH: emptyProject, FORCE_COLOR: '0'},
+    });
+
+    t.assert.strictEqual(result.stdout, '');
+    t.assert.strictEqual(result.stderr, '');
+});
+
 test('global mode checks the packages installed in NODE_PATH', async t => {
-    const output = captureConsole(t);
     setNodePath(path.join(outdatedProject, 'node_modules'));
 
     const state = await npmCheck({global: true});
     const packages = byName(state.get('packages'));
 
+    t.assert.strictEqual(state.get('cwd'), path.join(outdatedProject, 'node_modules'));
     t.assert.deepStrictEqual(state.get('globalPackages'), {'left-pad-fixture': '1.0.0', 'loose-version-fixture': '18.2', 'private-fixture': '1.0.0'});
     t.assert.strictEqual(packages['left-pad-fixture'].bump, 'minor');
-    t.assert.match(output(), /The global path you are searching is: /v);
 });
 
-test('global mode uses the first of several NODE_PATH entries and warns', async t => {
-    const output = captureConsole(t);
+test('global mode uses the first of several NODE_PATH entries and warns on stderr', async t => {
+    const warnMock = t.mock.method(console, 'warn', () => {});
     setNodePath([path.join(outdatedProject, 'node_modules'), path.join(fixtures, 'nowhere')].join(path.delimiter));
 
     const state = await npmCheck({global: true, skipUnused: true});
 
     t.assert.strictEqual(state.get('cwd'), path.join(outdatedProject, 'node_modules'));
-    t.assert.match(output(), /Using the first of multiple paths specified in NODE_PATH/v);
+    t.assert.match(warnMock.mock.calls[0].arguments[0], /Using the first of multiple paths specified in NODE_PATH/v);
 });
 
 test('global mode rejects a NODE_PATH that does not exist', async t => {

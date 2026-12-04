@@ -28,6 +28,21 @@ test('a project with nothing to report exits 0', async t => {
     t.assert.match(result.all, /Your modules look amazing/v);
 });
 
+test('-g says which global folder it checks', async t => {
+    // A folder with no packages in it, so nothing is looked up in the registry.
+    const emptyModules = path.join(fixtures, 'empty-project');
+    const result = await runCli(['-g', '--no-spinner'], {env: {NODE_PATH: emptyModules}});
+
+    t.assert.strictEqual(result.exitCode, 0);
+    t.assert.ok(result.all.includes(`The global path you are searching is: ${emptyModules}`), result.all);
+});
+
+test('--no-spinner prints no progress lines', async t => {
+    const result = await runCli([path.join(fixtures, 'empty-project'), '--no-spinner']);
+
+    t.assert.doesNotMatch(result.all, /Checking/v);
+});
+
 test('--update-all and --update have nothing to install in an empty project', async t => {
     const updateAll = await runCli(['-y', '--no-spinner'], {cwd: path.join(fixtures, 'empty-project')});
     const update = await runCli(['-u', '--no-spinner'], {cwd: path.join(fixtures, 'empty-project')});
