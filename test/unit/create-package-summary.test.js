@@ -25,6 +25,10 @@ mock.module('package-json', {
                     versions: {'1.0.0': {}, '1.1.0': {}},
                     'dist-tags': {latest: '1.1.0'},
                 },
+                'loose-version-fixture': {
+                    versions: {'18.2.0': {}, '19.0.0-rc.1': {}},
+                    'dist-tags': {latest: '18.2.0', next: '19.0.0-rc.1'},
+                },
                 'missing-fixture': {
                     versions: {'2.0.0': {}},
                     'dist-tags': {latest: '2.0.0'},
@@ -49,6 +53,7 @@ const cwdPackageJson = {
     dependencies: {
         'left-pad-fixture': '^1.0.0',
         'missing-fixture': '^2.0.0',
+        'loose-version-fixture': '*',
     },
     devDependencies: {},
 };
@@ -72,4 +77,13 @@ test('flags a dependency listed in package.json that was never installed', async
     assert.equal(summary.notInstalled, true);
     // Wanted version equals latest, so there is no bump: it must be null, not undefined.
     assert.equal(summary.bump, null);
+});
+
+test('does not throw when the installed version is not valid semver', async () => {
+    const state = createFakeState({cwd: fixtureCwd, cwdPackageJson});
+
+    const summary = await createPackageSummary('loose-version-fixture', state);
+
+    assert.equal(summary.latest, '18.2.0');
+    assert.equal(summary.semverValid, null);
 });
