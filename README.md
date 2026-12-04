@@ -1,52 +1,60 @@
 # npm-check
 
-This package is a fork of [`npm-check`](https://github.com/dylang/npm-check).
-
 [![Build Status](https://github.com/w8tcha/npm-check/actions/workflows/tests.yml/badge.svg)](https://github.com/w8tcha/npm-check/actions)
 [![npm version](https://badge.fury.io/js/@w8tcha%2Fnpm-check.svg)](https://badge.fury.io/js/@w8tcha%2Fnpm-check)
 [![npm](https://img.shields.io/npm/dm/%40w8tcha%2Fnpm-check.svg?maxAge=2592000)](https://www.npmjs.com/package/@w8tcha/npm-check)
 
 > Check for outdated, incorrect, and unused dependencies.
 
+A maintained fork of [`dylang/npm-check`](https://github.com/dylang/npm-check), published as `@w8tcha/npm-check`.
+
 <img width="796" alt="npm-check -u" src="https://cloud.githubusercontent.com/assets/51505/9569917/96947fea-4f48-11e5-9783-2d78077256f2.png">
 
-### Features
+## Features
 
-* Tells you what's out of date.
-* Provides a link to the package's documentation so you can decide if you want the update.
-* Kindly informs you if a dependency is not being used in your code.
-* Works on your globally installed packages too, via `-g`.
-* **Interactive Update** for less typing and fewer typos, via `-u`.
-* Supports public and private [@scoped/packages](https://docs.npmjs.com/getting-started/scoped-packages).
-* Supports ES6-style [`import from`](http://exploringjs.com/es6/ch_modules.html) syntax.
-* Upgrades your modules using your installed version of npm, including the new `npm@3`, so dependencies go where you expect them.
-* Works with any public npm registry, [private registries](https://www.npmjs.com/enterprise), and alternate registries like [Sinopia](https://github.com/rlidwka/sinopia).
-* Does not query registries for packages with `private: true` in their package.json.
-* Emoji in a command-line app, because command-line apps can be fun too.
-* Works with `npm@2` and `npm@3`, as well as newer alternative installers like `ied` and `pnpm`.
+* Tells you what's out of date, with a link to each package's homepage so you can decide whether to update.
+* Tells you when a dependency isn't used in your code, or is used but missing from `package.json` (via [depcheck](https://github.com/depcheck/depcheck)).
+* Flags packages that are missing from `node_modules` or don't match the range in `package.json`.
+* **Interactive update** (`-u`) or update everything at once (`-y`).
+* Updates with npm, pnpm or yarn, picked from your lockfile.
+* Works on globally installed packages too (`-g`).
+* Supports scoped packages and private registries configured in your project's `.npmrc`.
+* Skips packages marked `"private": true` and dependencies installed from git or file URLs.
+* Exits non-zero when something needs attention, so it fits into CI.
+* Ships TypeScript types for the API.
 
-### Requirements
-* Node >= 24.18.0
+## Requirements
 
-### On the command line
+* Node.js >= 24.18.0
 
-This is the easiest way to use `npm-check`.
+## Install
 
-### Install
 ```bash
 npm install -g @w8tcha/npm-check
 ```
 
-### Use
+Or run it without installing:
+
+```bash
+npx @w8tcha/npm-check
+```
+
+## Usage
+
 ```bash
 npm-check
 ```
 
 <img width="882" alt="npm-check" src="https://cloud.githubusercontent.com/assets/51505/9569919/99c2412a-4f48-11e5-8c65-e9b6530ee991.png">
 
-The result should look like the screenshot, or something nice when your packages are all up-to-date and in use.
+Each package that needs attention is listed with what's wrong and the command to fix it. When everything is up to date and in use, you get a short "looks amazing" message instead.
 
-When updates are required it will return a non-zero response code that you can use in your CI tools.
+### Exit codes
+
+| Code | When |
+|---|---|
+| `0` | Nothing to report, or an update (`-u` / `-y`) finished. |
+| `1` | Something needs attention (outdated, missing, mismatched or unused packages), or npm-check failed, for example because `package.json` is missing or invalid. |
 
 ### Options
 
@@ -69,7 +77,8 @@ Options
   --specials            List of depcheck specials to include in check for unused dependencies.
   --no-color            Force or disable color output.
   --no-emoji            Remove emoji support. No emoji in default in CI environments.
-  --debug               Show debug output. Throw in a gist when creating issues on github.
+  --no-spinner          Disable the progress spinner. No spinner in default in CI environments.
+  --debug               Debug output. Throw in a gist when creating issues on github.
 
 Examples
   $ npm-check           # See what can be updated, what isn't being used.
@@ -77,242 +86,222 @@ Examples
   $ npm-check -gu       # Update globally installed modules by picking which ones to upgrade.
 ```
 
-![npm-check-u](https://cloud.githubusercontent.com/assets/51505/9569912/8c600cd8-4f48-11e5-8757-9387a7a21316.gif)
-
 #### `-u, --update`
 
-Show an interactive UI for choosing which modules to update.
+Shows an interactive list of the packages that need work, grouped as:
 
-Automatically updates versions referenced in the `package.json`.
+* package.json doesn't match the installed version
+* missing (not installed)
+* patch, minor and major updates
+* non-semver updates (versions below 1.0.0)
+* prerelease and build updates
 
-_Based on recommendations from the `npm` team, `npm-check` only updates using `npm install`, not `npm update`.
-To avoid using more than one version of `npm` in one directory, `npm-check` will automatically install updated modules
-using the version of `npm` installed globally._
+Pick packages with Space and press Enter to install them. The versions in `package.json` are updated as well.
 
-<img width="669" alt="npm-check -g -u" src="https://cloud.githubusercontent.com/assets/51505/9569921/9ca3aeb0-4f48-11e5-95ab-6fdb88124007.png">
+Packages the registry returned no version for (for example a private package without credentials) are shown but can't be selected.
 
-##### Update using [ied](https://github.com/alexanderGugel/ied) or [pnpm](https://github.com/rstacruz/pnpm)
+![npm-check -u](https://cloud.githubusercontent.com/assets/51505/9569912/8c600cd8-4f48-11e5-8757-9387a7a21316.gif)
 
-Set environment variable `NPM_CHECK_INSTALLER` to the name of the installer you wish to use.
+#### `-y, --update-all`
+
+Like `--update`, but installs every available update without asking. Useful for automating dependency updates.
+
+Packages the registry returned no version for are skipped with a message, so the other updates still go through.
+
+#### `-g, --global`
+
+Checks your globally installed packages instead of a project. Updates (`-gu`, `-gy`) always use npm.
+
+The global folder comes from [`global-modules`](https://www.npmjs.com/package/global-modules). Set `NODE_PATH` to check another folder. If it lists several folders, the first one is used.
+
+_Tip: `npm-check -gu` is a safe way to update global packages interactively, including npm itself._
+
+#### `-s, --skip-unused`
+
+Skips the check for unused dependencies. The check is skipped automatically with `-g`, `-u` and `-y`.
+
+#### `-p, --production`
+
+Only checks `dependencies` and ignores `devDependencies`. Can't be combined with `--dev-only`.
+
+#### `-d, --dev-only`
+
+Only checks `devDependencies` and ignores `dependencies`. Can't be combined with `--production`.
+
+#### `-i, --ignore`
+
+Ignores dependencies whose name matches the glob:
+
+```bash
+npm-check -i "babel-*"
+```
+
+Ignored packages are left out of both the outdated and the unused check. To keep checking a package for updates while ignoring it in the unused check, use the [config file](#config-file) instead.
+
+#### `-E, --save-exact`
+
+Saves exact versions (`1.2.3`) instead of caret ranges (`^1.2.3`) in `package.json` when updating. Applies to both `dependencies` and `devDependencies`.
+
+#### `--specials`
+
+Comma-separated list of [depcheck specials](https://github.com/depcheck/depcheck#special) to use when looking for unused dependencies, such as config files and `scripts`:
+
+```bash
+npm-check --specials=bin,webpack
+```
+
+#### `--color, --no-color`
+
+Turns colored output on or off. By default, color is used when the terminal supports it.
+
+#### `--emoji, --no-emoji`
+
+Turns emoji on or off. Off by default in CI.
+
+#### `--spinner, --no-spinner`
+
+Turns the progress spinner on or off. Off by default in CI.
+
+#### `--debug`
+
+Prints the options, the full state and, on failure, where the error came from. Include this output when you open an issue.
+
+### Choosing the installer
+
+npm-check installs updates with the package manager your project uses, detected from its lockfile:
+
+| Lockfile | Installer | Command for a dependency / devDependency |
+|---|---|---|
+| `package-lock.json` or none | npm | `npm install foo@1.2.3 --save` / `--save-dev` |
+| `pnpm-lock.yaml` | pnpm | `pnpm add foo@^1.2.3` / `--save-dev` |
+| `yarn.lock` | yarn | `yarn add foo@^1.2.3` / `--dev` |
+
+With `-E`, the version is saved exactly: npm gets `--save-exact`, pnpm `--save-exact` and yarn `--exact`.
+
+To choose the installer yourself, set `NPM_CHECK_INSTALLER`:
 
 ```bash
 NPM_CHECK_INSTALLER=pnpm npm-check -u
-## pnpm install --save-dev foo@version --color=always
 ```
 
-You can also use this for dry-run testing:
+This also works for a dry run, which only prints the commands:
 
 ```bash
 NPM_CHECK_INSTALLER=echo npm-check -u
 ```
 
-#### `-y, --update-all`
+## Config file
 
-Updates your dependencies like `--update`, just without any prompt. This is especially useful if you want to automate your dependency updates with `npm-check`.
+To pass options to [depcheck](https://github.com/depcheck/depcheck#api), put them under a `depcheck` key in an npm-check config file. For example, to keep checking some packages for updates while leaving them out of the unused check:
 
-#### `-g, --global`
-
-Check the versions of your globally installed packages.
-
-If the value of `process.env.NODE_PATH` is set, it will override the default path of global node_modules returned by package [`global-modules`](https://www.npmjs.com/package/global-modules).
-
-_Tip: Use `npm-check -u -g` to do a safe interactive update of global modules, including npm itself._
-
-#### `-s, --skip-unused`
-
-By default `npm-check` will let you know if any of your modules are not being used by looking at `require` statements
-in your code.
-
-This option will skip that check.
-
-This is enabled by default when using `global` or `update`.
-
-#### `-p, --production`
-
-By default `npm-check` will look at packages listed as `dependencies` and `devDependencies`.
-
-This option will let it ignore outdated and unused checks for packages listed as `devDependencies`.
-
-#### `-d, --dev-only`
-
-Ignore `dependencies` and only check `devDependencies`.
-
-This option will let it ignore outdated and unused checks for packages listed as `dependencies`.
-
-#### `-i, --ignore`
-
-Ignore dependencies that match specified glob.
-
-`$ npm-check -i babel-*` will ignore all dependencies starting with 'babel-'.
-
-#### `-E, --save-exact`
-
-Install packages using `--save-exact`, meaning exact versions will be saved in package.json.
-
-Applies to both `dependencies` and `devDependencies`.
-
-#### `--specials`
-
-Check special (e.g. config) files when looking for unused dependencies.
-
-`$ npm-check --specials=bin,webpack` will look in the `scripts` section of package.json and in webpack config.
-
-See [https://github.com/depcheck/depcheck#special](https://github.com/depcheck/depcheck#special) for more information.
-
-#### `--color, --no-color`
-
-Enable or disable color support.
-
-By default `npm-check` uses colors if they are available.
-
-#### `--emoji, --no-emoji`
-
-Enable or disable emoji support. Useful for terminals that don't support them. Automatically disabled in CI servers.
-
-#### `--spinner, --no-spinner`
-
-Enable or disable the spinner. Useful for terminals that don't support them. Automatically disabled in CI servers.
-
-### API
-
-The API is here in case you want to wrap this with your CI toolset.
-
-```js
-import npmCheck from 'npm-check';
-
-npmCheck(options)
-  .then(currentState => console.log(currentState.get('packages')));
+```yaml
+# .npmcheckrc
+depcheck:
+  ignoreMatches: ["replace-in-file", "snyk", "sonarqube-scanner"]
 ```
 
-#### `update`
+The file can be:
 
-* Interactive update.
-* default is `false`
+* `.npmcheckrc` (JSON, YAML or JavaScript)
+* `.npmcheckrc.json`, `.npmcheckrc.yaml`, `.npmcheckrc.yml`, `.npmcheckrc.js` or `.npmcheckrc.ts`
 
-#### `global`
+npm-check looks in the project being checked first, then in each parent folder. If the file can't be parsed, npm-check prints the error and uses the defaults.
 
-* Check global modules.
-* default is `false`
-* `cwd` is automatically set with this option.
+## API
 
-#### `skipUnused`
+```js
+import npmCheck from '@w8tcha/npm-check';
 
-* Skip checking for unused packages.
-* default is `false`
+const currentState = await npmCheck({cwd: './my-project'});
+const packages = currentState.get('packages');
 
-#### `ignoreDev`
+for (const pkg of packages.filter(pkg => pkg.bump)) {
+    console.log(`${pkg.moduleName}: ${pkg.installed} -> ${pkg.latest} (${pkg.bump})`);
+}
+```
 
-* Ignore `devDependencies`.
-* This is called `--production` on the command line to match `npm`.
-* default is `false`
+`npmCheck(options)` returns a promise for the current state. It only reports and never installs anything. If `package.json` is missing or invalid, or the options conflict, the promise rejects.
 
-#### `devOnly`
+Registry settings and credentials (`.npmrc`) are read relative to `process.cwd()`, not `cwd`. The command line switches to the checked folder for you; when using the API for a project with a private registry, run it from that project's folder.
 
-* Ignore `dependencies` and only check `devDependencies`.
-* default is `false`
+TypeScript types are included (`index.d.ts`).
 
-#### `ignore`
+### Options
 
-* Ignore dependencies that match specified glob.
-* default is `[]`
+| Option | Default | Description |
+|---|---|---|
+| `cwd` | `process.cwd()` | Folder to check. |
+| `global` | `false` | Check global packages instead. `cwd` is set to the global folder. |
+| `skipUnused` | `false` | Skip the unused-dependency check. |
+| `ignoreDev` | `false` | Ignore `devDependencies`. Called `--production` on the command line. |
+| `devOnly` | `false` | Only check `devDependencies`. |
+| `ignore` | `[]` | Glob, or array of globs, of package names to ignore. |
+| `specials` | `''` | Comma-separated [depcheck specials](https://github.com/depcheck/depcheck#special). |
+| `saveExact` | `false` | Saved in the state for update tools built on top. |
+| `installer` | `'npm'` | Saved in the state for update tools built on top. |
+| `update`, `updateAll` | `false` | Saved in the state; both also skip the unused check. |
+| `emoji` | `true` | Use emoji in messages. |
+| `spinner` | `false` | Show progress spinners. |
+| `debug` | `false` | Log every state change. |
 
-#### `saveExact`
+Unknown options make the promise reject.
 
-* Update package.json with exact version `x.y.z`  instead of semver range `^x.y.z`.
-* default is `false`
+### The current state
 
-#### `debug`
+`currentState.get(key)` reads any of the options above, plus:
 
-* Show debug output. Throw in a gist when creating issues on github.
-* default is `false`
+| Key | Description |
+|---|---|
+| `packages` | Array of package summaries, described below. |
+| `cwdPackageJson` | The parsed `package.json` of the checked project. |
+| `globalPackages` | In global mode, the installed global packages as `{name: version}`. |
+| `unusedDependencies` | Names depcheck found no usage of, or `false` if the check was skipped. |
+| `missingFromPackageJson` | Packages used in code but missing from `package.json`, mapped to the files using them. |
 
-#### `cwd`
-
-* Override where `npm-check` checks.
-* default is `process.cwd()`
-
-#### `specials`
-
-* List of [`depcheck`](https://github.com/depcheck/depcheck) special parsers to include.
-* default is `''`
-
-#### `currentState`
-
-The result of the promise is a `currentState` object, look in [state.js](lib/state/state.js) to see how it works.
-
-You will probably want `currentState.get('packages')` to get an array of packages and the state of each of them.
-
-Each item in the array will look like the following:
+Each entry in `packages` looks like this:
 
 ```js
 {
-  moduleName: 'lodash',                 // name of the module.
-  homepage: 'https://lodash.com/',      // url to the home page.
-  regError: undefined,                  // error communicating with the registry
-  pkgError: undefined,                  // error reading the package.json
-  latest: '4.7.0',                      // latest according to the registry.
-  installed: '4.6.1',                   // version installed
-  isInstalled: true,                    // Is it installed?
-  notInstalled: false,                  // Is it installed?
-  packageWanted: '4.7.0',               // Requested version from the package.json.
-  packageJson: '^4.6.1',                // Version or range requested in the parent package.json.
-  devDependency: false,                 // Is this a devDependency?
-  usedInScripts: undefined,             // Array of `scripts` in package.json that use this module.
-  mismatch: false,                      // Does the version installed not match the range in package.json?
-  semverValid: '4.6.1',                 // Is the installed version valid semver?
-  easyUpgrade: true,                    // Will running just `npm install` upgrade the module?
-  bump: 'minor',                        // What kind of bump is required to get the latest, such as patch, minor, major.
-  unused: false                         // Is this module used in the code?
-},
+  moduleName: 'lodash',              // Package name.
+  homepage: 'https://lodash.com/',   // Homepage, guessed from the registry data.
+  regError: undefined,               // Error message if the registry lookup failed.
+  pkgError: undefined,               // Error reading the installed package.json.
+  latest: '4.17.21',                 // Latest version in the registry.
+  installed: '4.17.20',              // Installed version (or the wanted one if not installed).
+  isInstalled: true,                 // Found in node_modules?
+  notInstalled: false,               // The opposite of isInstalled.
+  packageWanted: '4.17.21',          // Highest registry version matching the package.json range.
+  packageJson: '^4.17.20',           // Range from package.json.
+  notInPackageJson: undefined,       // "Found in: <files>" if used in code but not in package.json.
+  devDependency: false,              // Listed in devDependencies?
+  usedInScripts: undefined,          // Name of the first package.json script that mentions it.
+  mismatch: false,                   // Installed version outside the package.json range?
+  semverValid: '4.17.20',            // The installed version if it's valid semver, otherwise null.
+  easyUpgrade: true,                 // Would a plain `npm install` get the latest?
+  bump: 'patch',                     // patch, minor, major, premajor, preminor, prepatch,
+                                     // prerelease, build, nonSemver, or null if up to date.
+  unused: false                      // Did depcheck find no usage?
+}
 ```
 
-You will also see this if you use `--debug` on the command line.
+`--debug` on the command line prints the same data.
 
-### RC File Support
-Additional options can be sent to the depcheck process.  See [depcheck API](https://github.com/depcheck/depcheck#api).  Create a .npmcheckrc{.json,.yml,.js} file and set the depcheck options under depcheck property.
+## Development
 
-For example, to skip packages for unused check, but still want them in the outdated check (so can't use the --ignore option):
-```yaml
-# .npmcheckrc
-
-depcheck:
-  ignoreMatches: ["replace-in-file","snyk","sonarqube-scanner"]
-
+```bash
+npm test               # lint, unit tests, then run the CLI on this repo
+npm run test:unit      # unit tests only
+npm run test:coverage  # unit tests with a coverage report
 ```
 
-### Inspiration
+## Credits
 
-* [npm outdated](https://docs.npmjs.com/cli/v7/commands/npm-outdated) - awkward output, requires --depth=0 to be grokable.
-* [david](https://github.com/alanshaw/david) - does not work with private registries.
-* [update-notifier](https://github.com/yeoman/update-notifier) - for single modules, not everything in package.json.
-* [depcheck](https://github.com/depcheck/depcheck) - only part of the puzzle. npm-check uses depcheck.
+Created by [Dylan Greene](https://github.com/dylang) as [`npm-check`](https://github.com/dylang/npm-check) and maintained in this fork by [contributors](https://github.com/w8tcha/npm-check/graphs/contributors).
 
-### About the Author
+## License
 
-Hi! Thanks for checking out this project! My name is **Dylan Greene**. When not overwhelmed with my two young kids I enjoy contributing
-to the open source community. I'm also a tech lead at [Opower](https://opower.com/). [![@dylang](https://img.shields.io/badge/github-dylang-green.svg)](https://github.com/dylang) [![@dylang](https://img.shields.io/badge/twitter-dylang-blue.svg)](https://twitter.com/dylang)
+Copyright (c) Dylan Greene, contributors.
 
-Here's some of my other Node projects:
-
-| Name | Description | npm&nbsp;Downloads |
-|---|---|---|
-| [`grunt‑notify`](https://github.com/dylang/grunt-notify) | Automatic desktop notifications for Grunt errors and warnings. Supports OS X, Windows, Linux. | [![grunt-notify](https://img.shields.io/npm/dm/grunt-notify.svg?style=flat-square)](https://www.npmjs.org/package/grunt-notify) |
-| [`shortid`](https://github.com/dylang/shortid) | Amazingly short non-sequential url-friendly unique id generator. | [![shortid](https://img.shields.io/npm/dm/shortid.svg?style=flat-square)](https://www.npmjs.org/package/shortid) |
-| [`space‑hogs`](https://github.com/dylang/space-hogs) | Discover surprisingly large directories from the command line. | [![space-hogs](https://img.shields.io/npm/dm/space-hogs.svg?style=flat-square)](https://www.npmjs.org/package/space-hogs) |
-| [`rss`](https://github.com/dylang/node-rss) | RSS feed generator. Add RSS feeds to any project. Supports enclosures and GeoRSS. | [![rss](https://img.shields.io/npm/dm/rss.svg?style=flat-square)](https://www.npmjs.org/package/rss) |
-| [`grunt‑prompt`](https://github.com/dylang/grunt-prompt) | Interactive prompt for your Grunt config using console checkboxes, text input with filtering, password fields. | [![grunt-prompt](https://img.shields.io/npm/dm/grunt-prompt.svg?style=flat-square)](https://www.npmjs.org/package/grunt-prompt) |
-| [`xml`](https://github.com/dylang/node-xml) | Fast and simple xml generator. Supports attributes, CDATA, etc. Includes tests and examples. | [![xml](https://img.shields.io/npm/dm/xml.svg?style=flat-square)](https://www.npmjs.org/package/xml) |
-| [`changelog`](https://github.com/dylang/changelog) | Command line tool (and Node module) that generates a changelog in color output, markdown, or json for modules in npmjs.org's registry as well as any public github.com repo. | [![changelog](https://img.shields.io/npm/dm/changelog.svg?style=flat-square)](https://www.npmjs.org/package/changelog) |
-| [`grunt‑attention`](https://github.com/dylang/grunt-attention) | Display attention-grabbing messages in the terminal | [![grunt-attention](https://img.shields.io/npm/dm/grunt-attention.svg?style=flat-square)](https://www.npmjs.org/package/grunt-attention) |
-| [`observatory`](https://github.com/dylang/observatory) | Beautiful UI for showing tasks running on the command line. | [![observatory](https://img.shields.io/npm/dm/observatory.svg?style=flat-square)](https://www.npmjs.org/package/observatory) |
-| [`anthology`](https://github.com/dylang/anthology) | Module information and stats for any @npmjs user | [![anthology](https://img.shields.io/npm/dm/anthology.svg?style=flat-square)](https://www.npmjs.org/package/anthology) |
-| [`grunt‑cat`](https://github.com/dylang/grunt-cat) | Echo a file to the terminal. Works with text, figlets, ascii art, and full-color ansi. | [![grunt-cat](https://img.shields.io/npm/dm/grunt-cat.svg?style=flat-square)](https://www.npmjs.org/package/grunt-cat) |
-
-_This list was generated using [anthology](https://github.com/dylang/anthology)._
-
-### License
-Copyright (c) 2016 Dylan Greene, contributors.
-
-Released under the [MIT license](https://tldrlegal.com/license/mit-license).
+Released under the [MIT license](license).
 
 Screenshots are [CC BY-SA](https://creativecommons.org/licenses/by-sa/4.0/) (Attribution-ShareAlike).
