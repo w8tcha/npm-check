@@ -70,4 +70,6 @@ test('flags a dependency listed in package.json that was never installed', async
     const summary = await createPackageSummary('missing-fixture', state);
 
     assert.equal(summary.notInstalled, true);
+    // Wanted version equals latest, so there is no bump: it must be null, not undefined.
+    assert.equal(summary.bump, null);
 });
